@@ -65,6 +65,15 @@ The third look, from reference 5 in `brand/DESIGN.md`. Use it when the batch is 
 - A full-frame cutaway from a second angle or room every 10-15 s so the panel never feels static.
 - Still one graphic per idea, 2-3 s each, a low bed, pops and clicks only.
 
+## The clean creator look (light stack)
+
+The fourth look, from reference 7 in `brand/DESIGN.md`. Calm, bright, very readable; strong for explaining a mechanism.
+- `split: {style: stack}` on the body clips; hook and CTA can stay full frame or stay stacked.
+- `caption_style: duo` (default for stack); switch to `chip` with `caption_sections` over typing or screen moments.
+- Every graphic is a stage card: `icons`, `counter`, `calendar`, `platforms`, `typing`, `choices`, `network`, or a real page from `tools/capture.py`. Alternate light and dark cards so consecutive ideas read as separate beats.
+- Icons from `tools/plates/icons` only (`ui:` Lucide, `brand:` Simple Icons in official colours). A logo names a platform; it never implies a partnership.
+- Same rules as every look: one card per idea, 2-3 s each, numbers real or labeled "(example)".
+
 ## Sound
 
 - Voice first, always intelligible with music muted. Music is a bed set 20 LU under the measured voice (`audio.music_under_voice_lu`), with an EQ dip in the voice band (Gavin Herman, V6), then ducked a further 10 to 15 dB while speaking. Optional: a suspense bed under the hook, then the main bed (`music:` sections; Christian Peverelli, V18).

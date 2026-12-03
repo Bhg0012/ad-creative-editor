@@ -35,6 +35,25 @@
 .cap.high .page { bottom: auto; top: 0; }
 /* mid: the caption sits in the seam between the graphics stage and the speaker panel of a split layout (about 49%) */
 .cap.mid { bottom: auto; top: 49%; }
+/* seam: the gap between the stage card and the speaker card of `split: {style: stack}` */
+.cap.seam { bottom: auto; top: 44.2%; }
+.cap.seam .page { bottom: auto; top: 0; }
+/* duo (reference 7): dark bold sans words that appear as they are spoken, the last word on its own line in a grey serif
+   italic; made for the light stack layout, not for text over footage */
+.style-duo .page { color: #141414; text-shadow: none; font-size: calc({{size}}px * .86); line-height: 1.02; letter-spacing: -0.02em; }
+.style-duo .page .inner { animation: none; }
+.style-duo .w { padding: 0 .05em; white-space: nowrap; overflow: hidden; vertical-align: bottom; }
+.style-duo .w.on { animation: w-rev .18s ease-out both; }
+/* a word takes no width until it is spoken, so the line stays centred as it builds */
+@keyframes w-rev { from { opacity: 0; max-width: 0; padding: 0; } to { opacity: 1; max-width: 12em; } }
+.style-duo .l2 { display: block; font-family: var(--serif); font-style: italic; font-weight: 400; color: #8a8a8a; font-size: 1.12em; letter-spacing: 0; }
+.style-duo .w.key { color: inherit; }
+/* chip: one word per page in a soft grey box (reference 7) */
+.style-chip .page { font-size: calc({{size}}px * .62); text-shadow: none; }
+.style-chip .page .inner { animation: page-pop .2s var(--spring) both; }
+.style-chip .w { background: #7d7d7d; color: #fff; padding: .08em .38em .12em; border-radius: .22em; }
+.style-chip .w.on { animation: none; }
+.style-chip .w.key { color: #fff; }
 .cap.mid .page { bottom: auto; top: 0; }
 </style></head><body><div class="stage"><div class="cap style-{{style}} {{uc}} {{position}}">
 {{pages_html}}

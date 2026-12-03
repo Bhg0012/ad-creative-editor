@@ -113,6 +113,16 @@ Every graphic is a motion plate: an HTML template in `tools/plates/` filled from
 | `plates[] type: toast` | small white notice card: `title` with a dot, `text`; `position` | "review request sent", "appointment booked" moments (generic, never a copy of a real app) |
 | `plates[] type: takeover` with `bg: paper` or `bg: none` | giant word on the cream sheet, or straight on the footage | one-word turns, the brand word at the CTA |
 | `backdrop: {style: paper}` (EDL root) | cream dotted sheet instead of navy for `layout: split` | the light, friendly version of the split layout |
+| `split: {style: stack}` (EDL root, with `layout: split` on the clips) | light stacked layout (reference 7): light page, white dotted stage card at 14.5-43%, speaker in a rounded card at 54-94%, captions in the seam; defaults to `caption_style: duo`. Override `stage_top`, `stage_bottom`, `panel_top`, `panel_bottom`, `margin`, `radius` | the clean creator look for mechanism and proof sections |
+| `plates[] type: icons` | app-icon tiles or logos joined by + (or `join: arrow`), `ring: <index>` draws a circle round one; `items: [{icon: "ui:calendar"}, {icon: "brand:google"}]` | "X plus Y", what connects to what |
+| `plates[] type: counter` | dark card: `header {icon, left, right}`, a star (or `icon`) and a count-up from `from` to `value` with sparkles, serif `sub` | one big number (real or labeled example) |
+| `plates[] type: calendar` | serif `title` over day tiles from `start` for `days`, `highlight` the last N | "in the last 30 days", a review streak |
+| `plates[] type: platforms` | columns of `{icon, name, value, label, sub}`, numbers count up | reviews per platform, calls per week |
+| `plates[] type: typing` | a generic input box types `text` (a `/command` part turns accent) with `suggestions` above | "you just type..." moments |
+| `plates[] type: choices` | option cards `{label, value}` (serif label), `select: <index>` at `select_at` | pick the trade, the city, the offer |
+| `plates[] type: network` | `center {icon, text}` with up to 6 `nodes {icon, label}` joined by lines drawn one by one | one system feeding several places |
+| any card: `tone: light` or `dark` | white dotted or near-black card; icons from `tools/plates/icons` as `ui:name` or `brand:name` | |
+| `caption_style: duo` / `chip`; `caption_sections: [{from, to, style}]` | duo: bold sans words that appear as spoken, last word in grey serif italic below; chip: one word in a grey box; sections switch style by time | duo for the stack layout, chip over typing or screen sections |
 | `split: {style: panel}` (EDL root) | the speaker band becomes a rounded, inset panel with a brand-colour glow (`margin`, `radius`, `glow`) | the dark studio look (reference 5); `caption_position: mid` puts captions in the seam |
 | `plates[] type: fan` | `cards` (text) or `images` in an arc over the head, `badge` per card; `scatter: true` for a swarm | "every job we did this month", "all the reviews", a pile of rules or steps |
 | `plates[] type: steps` | numbered checklist that completes itself row by row with progress pills; `title`, `items` (text or `{text, image}`), `step` seconds per row | the mechanism in order, what happens after they sign |

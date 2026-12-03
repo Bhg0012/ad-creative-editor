@@ -24,6 +24,13 @@ Plate types:
     tracks       rows of labelled blocks (timeline or schedule) with a bright window and share label
     bezel        phone or browser frame drawn around a video inset ffmpeg placed
     post         a generic text-post card on screen from frame 1 (no platform branding), as a video's opening frame
+    icons        stage card: app-icon tiles or logos joined by + or an arrow, optional ring drawn around one
+    counter      stage card: header line, big count-up number with an icon and sparkles, serif italic sub line
+    calendar     stage card: serif title over a grid of day tiles, the last N days highlighted
+    platforms    stage card: columns of logo + count-up number + serif label + small sub
+    typing       stage card: a generic input box that types a command, with a suggestion menu
+    choices      stage card: option cards (serif label + bold value), one gets selected
+    network      stage card: a centre pill with logos or icons around it, connected by lines drawn one by one
     toast        small white notice card with an optional title and dot
 
 Usage:
@@ -52,12 +59,15 @@ SIZES = {  # font size as a fraction of frame height
     "step": 0.04, "grid": 0.05, "before_after": 0.08, "chips": 0.042, "frame_label": 0.026,
     "takeover": 0.14, "strike": 0.046, "progress": 0.0, "backdrop": 0.0, "words": 0.075, "toast": 0.03,
     "fan": 0.03, "steps": 0.03, "timer": 0.06, "quote": 0.034, "files": 0.024, "tracks": 0.026, "bezel": 0.0, "post": 0.04,
+    "icons": 0.0, "counter": 0.0, "calendar": 0.0, "platforms": 0.0, "typing": 0.0, "choices": 0.0, "network": 0.0,
 }
+CARD_TYPES = ("icons", "counter", "calendar", "platforms", "typing", "choices", "network")
 ENTRANCE_SFX = {"label": "pop", "stat": "ding", "compare": "pop", "card": "pop", "pip": "pop",
                 "lower_third": "click", "hook": None, "endcard": "riser", "captions": None,
                 "step": "click", "grid": "pop", "before_after": "thud", "chips": "click", "frame_label": "click",
                 "takeover": "thud", "strike": "pop", "progress": None, "backdrop": None, "words": "click", "toast": "pop",
-                "fan": "swipe", "steps": "click", "timer": "click", "quote": "pop", "files": "pop", "tracks": "click", "bezel": None, "post": None}
+                "fan": "swipe", "steps": "click", "timer": "click", "quote": "pop", "files": "pop", "tracks": "click", "bezel": None, "post": None,
+                "icons": "pop", "counter": "ding", "calendar": "click", "platforms": "pop", "typing": "click", "choices": "click", "network": "pop"}
 REGION = {"top": "top", "center": "center", "lower": "lower"}
 PAPER_BG = "#f3f0ea"    # cream dotted-grid sheet (reference 4)
 PAPER_INK = "#4a1c1c"   # the deep maroon type on it
@@ -104,6 +114,52 @@ def font_uri(name: str) -> str:
     return _FONT_CACHE[name]
 
 
+ICONS = TEMPLATES / "icons"
+_ICON_COLORS: dict | None = None
+
+
+def serif_uri(italic: bool) -> str:
+    key = f"_serif_{italic}"
+    if key not in _FONT_CACHE:
+        f = ROOT / "brand" / "fonts" / f"instrument-serif-latin-400-{'italic' if italic else 'normal'}.woff2"
+        _FONT_CACHE[key] = data_uri(f, "font/woff2") if f.exists() else ""
+    return _FONT_CACHE[key]
+
+
+def icon_svg(name: str, size: int, color: str | None = None) -> str:
+    """Inline SVG for `ui:calendar` (Lucide, stroke icons), `brand:reddit` (Simple Icons, official colour) or a bare name
+    (UI first, then brand). Brand logos are used only to name the platform being talked about, never to imply endorsement."""
+    global _ICON_COLORS
+    kind, _, nm = name.partition(":") if ":" in name else ("", "", name)
+    path = None
+    if kind in ("", "ui") and (ICONS / "ui" / f"{nm}.svg").exists():
+        path, kind = ICONS / "ui" / f"{nm}.svg", "ui"
+    elif kind in ("", "brand") and (ICONS / "brand" / f"{nm}.svg").exists():
+        path, kind = ICONS / "brand" / f"{nm}.svg", "brand"
+    if path is None:
+        raise SystemExit(f"icon {name!r} not found; list them with: ls tools/plates/icons/ui tools/plates/icons/brand")
+    svg = re.sub(r"<!--.*?-->", "", path.read_text(), flags=re.S).strip()
+    svg = re.sub(r"<title>.*?</title>", "", svg)
+    if kind == "brand":
+        if _ICON_COLORS is None:
+            _ICON_COLORS = json.loads((ICONS / "brand" / "colors.json").read_text())
+        fill = color or _ICON_COLORS.get(nm, {}).get("hex", "#111111")
+        svg = svg.replace("<svg ", f'<svg width="{size}" height="{size}" fill="{fill}" ', 1)
+    else:
+        svg = re.sub(r'\s(width|height)="24"', "", svg)
+        svg = svg.replace("<svg", f'<svg width="{size}" height="{size}" style="color:{color or "currentColor"}"', 1)
+    return svg
+
+
+def stage_rect(spec: dict, width: int, height: int) -> dict:
+    """The graphics stage card. Inside the 9:16 safe zone by default (top 14.5% to 45.5%); render.py passes the real
+    rect for `split: {style: stack}` layouts."""
+    st = spec.get("_stage")
+    if st:
+        return {k: int(st[k]) for k in ("x", "y", "w", "h")}
+    return {"x": round(width * 0.05), "y": round(height * 0.145), "w": round(width * 0.90), "h": round(height * 0.31)}
+
+
 def theme(width: int, height: int, duration: float, cfg: dict) -> str:
     ratio = ratio_of(width, height) or "9:16"
     box = safe_box(width, height, ratio)
@@ -118,7 +174,7 @@ def theme(width: int, height: int, duration: float, cfg: dict) -> str:
         "font_url": heavy, "font_bold_url": bold, "caption_font_url": caption or heavy,
         "primary": colors.get("primary", "#3B96F6"), "accent": colors.get("accent", "#E55B13"),
         "width": width, "height": height, "safe_top": box["top"], "safe_bottom": box["bottom"], "safe_side": box["side"],
-        "duration": f"{duration:.3f}",
+        "duration": f"{duration:.3f}", "serif_italic_url": serif_uri(True), "serif_url": serif_uri(False),
     }.items():
         css = css.replace("{{" + k + "}}", str(v))
     return css
@@ -141,7 +197,7 @@ def region_of(spec: dict) -> str:
         return "lower"
     if kind in ("endcard", "frame_label", "takeover", "progress", "backdrop", "words", "bezel"):
         return "full"
-    if kind in ("fan", "steps", "files", "tracks"):
+    if kind in ("fan", "steps", "files", "tracks") or kind in CARD_TYPES:
         return "top"
     pos = str(spec.get("position") or "center")
     return pos if pos in REGION else "center"
@@ -243,9 +299,16 @@ def build_html(spec: dict, width: int, height: int, cfg: dict) -> str:
     if kind == "backdrop":
         colors = (cfg.get("business") or {}).get("brand_colors") or {}
         style = str(spec.get("style") or "navy")
-        bg, bg2 = ("#0b1020", "#141c33") if style != "paper" else (PAPER_BG, PAPER_BG)
+        bg, bg2 = {"paper": (PAPER_BG, PAPER_BG), "light": ("#efeeec", "#f4f3f1")}.get(style, ("#0b1020", "#141c33"))
+        card = spec.get("card")
+        card_html_ = ""
+        if card:
+            r_ = round(min(card["w"], card["h"]) * 0.07)
+            card_html_ = (f'<div style="position:absolute;left:{card["x"]}px;top:{card["y"]}px;width:{card["w"]}px;height:{card["h"]}px;border-radius:{r_}px;'
+                          f'background:#fff radial-gradient(rgba(0,0,0,.10) 1.3px, transparent 1.5px) 0 0/26px 26px;'
+                          f'box-shadow:0 14px 34px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.06)"></div>')
         return fill("backdrop", {"theme": th, "bg": str(spec.get("bg") or bg), "bg2": str(spec.get("bg2") or bg2),
-                                 "glow": colors.get("primary", "#3B96F6"), "style": style})
+                                 "glow": colors.get("primary", "#3B96F6"), "style": style}).replace('<div class="glow"></div>', '<div class="glow"></div>' + card_html_)
     if kind == "words":
         # Words land one at a time over the first 70% of the plate, each at its own size, like a thought being typed.
         words = [str(w) for w in (spec.get("words") or str(spec.get("text", "")).split())][:12]
@@ -326,6 +389,8 @@ def build_html(spec: dict, width: int, height: int, cfg: dict) -> str:
             foot.append(f"<span>{esc(spec['source'])}</span>")
         return fill("quote", {"theme": th, "size": size, "pos": pos or "pos-center", "style": style, "avatar": avatar, "name": esc(name),
                               "when": esc(spec.get("when") or ""), "text": emph(spec.get("text", "")), "foot_html": "".join(foot)})
+    if kind in CARD_TYPES:
+        return card_html(spec, width, height, cfg, duration)
     if kind == "post":
         # A text post as the first frame of a video still stops the scroll (Dara Denney V9). Generic on purpose:
         # no Reddit, X or Facebook look, a real or clearly labeled post only, and it is on screen from frame 1 (no entrance).
@@ -453,7 +518,7 @@ def build_html(spec: dict, width: int, height: int, cfg: dict) -> str:
 
 
 def captions_html(spec: dict, th: str, size: int) -> str:
-    """Word-timed caption pages from a words.json list. Styles: pill, highlight, clean."""
+    """Word-timed caption pages from a words.json list. Styles: pill, highlight, clean, box, word, duo, chip."""
     import captions as cap  # noqa: WPS433
 
     words = spec["words"]
@@ -462,7 +527,28 @@ def captions_html(spec: dict, th: str, size: int) -> str:
     neg = {k.lower() for k in (spec.get("keywords_neg") or [])}   # costs, pain: red
     pos = {k.lower() for k in (spec.get("keywords_pos") or [])}   # wins, outcomes: green
     keywords |= neg | pos
-    chunks = cap.chunk(words, 1 if style == "word" else int(spec.get("max_words") or 4))
+    ranges = spec.get("style_ranges") or []
+    if ranges:
+        # a caption style per section (reference 7: chip captions over the typing cards, duo elsewhere)
+        parts = []
+        for rg in ranges:
+            seg = [w for w in words if float(rg.get("from", 0)) <= w["start"] < float(rg.get("to", 1e9))]
+            if seg:
+                parts.append((str(rg.get("style") or style), seg))
+        covered = {id(w) for _, seg in parts for w in seg}
+        rest = [w for w in words if id(w) not in covered]
+        if rest:
+            parts.append((style, rest))
+        parts.sort(key=lambda x: x[1][0]["start"])
+        htmls = []
+        for st_, seg in parts:
+            sub = captions_html({**spec, "words": seg, "style": st_, "style_ranges": None,
+                                 "max_words": 1 if st_ in ("word", "chip") else (3 if st_ == "duo" else spec.get("max_words"))}, th, size)
+            m = re.search(r'(<div class="cap [^"]*">.*?)</div></div><script>', sub, re.S)
+            htmls.append(m.group(1) + "</div>" if m else "")
+        page = fill("captions", {"theme": th, "size": size, "style": style, "uc": "", "position": "", "pages_html": ""})
+        return re.sub(r'<div class="cap [^"]*">\s*</div>', "\n".join(htmls), page, count=1)
+    chunks = cap.chunk(words, 1 if style in ("word", "chip") else int(spec.get("max_words") or 4))
     pages = []
     for n, c in enumerate(chunks):
         start, end = c[0]["start"], cap.page_end(chunks, n)
@@ -480,8 +566,13 @@ def captions_html(spec: dict, th: str, size: int) -> str:
                 plain = re.sub(r"[^\w$%']", "", w["word"]).lower()
                 cls += " neg" if plain in neg else (" pos" if plain in pos else "")
             spans.append(f'<span class="{cls}" style="animation-delay:{w_start:.3f}s;--wlen:{max(0.05, w_end - w_start):.3f}s">{esc(w["word"])}</span>')
+        if style == "duo" and len(spans) > 1:
+            # two voices: the words so far in bold sans, the last word in a grey serif italic below (reference 7)
+            inner = " ".join(spans[:-1]) + f'<span class="l2">{spans[-1]}</span>'
+        else:
+            inner = " ".join(spans)
         pages.append(f'<div class="page" style="animation-delay:{start:.3f}s;--len:{max(0.05, end - start):.3f}s">'
-                     f'<div class="inner" style="animation-delay:{start:.3f}s">{" ".join(spans)}</div></div>')
+                     f'<div class="inner" style="animation-delay:{start:.3f}s">{inner}</div></div>')
     high = str(spec.get("position") or "lower") == "high"
     hook_until = float(spec.get("hook_until") or 0.0)
     pages_html = "\n".join(pages)
@@ -491,9 +582,141 @@ def captions_html(spec: dict, th: str, size: int) -> str:
         pages_html = ("\n".join(pages[:n_low]) + f'\n</div><div class="cap style-{style} {"uc" if spec.get("uppercase") else ""} high">\n'
                       + "\n".join(pages[n_low:]))
         high = False
-    position = "high" if high else ("mid" if str(spec.get("position") or "") == "mid" else "")
+    position = "high" if high else (str(spec.get("position")) if str(spec.get("position") or "") in ("mid", "seam") else "")
     return fill("captions", {"theme": th, "size": size, "style": style, "uc": "uc" if spec.get("uppercase") else "",
                              "position": position, "pages_html": pages_html})
+
+
+def card_html(spec: dict, width: int, height: int, cfg: dict, duration: float) -> str:
+    """The seven stage-card graphics, each drawn inside the stage rect (see stage_rect)."""
+    import math
+
+    kind = spec["type"]
+    st = stage_rect(spec, width, height)
+    w, h = st["w"], st["h"]
+    tone = str(spec.get("tone") or ("light" if kind in ("icons", "typing", "choices") else "dark"))
+    u = min(w, h * 1.6)                       # a unit that scales with the card
+    v = {"x": st["x"], "y": st["y"], "w": w, "h": h, "r": round(min(w, h) * 0.07), "gap": round(u * 0.035), "pad": round(u * 0.04),
+         "small": round(u * 0.04), "med": round(u * 0.05), "big": round(u * 0.14), "tile": round(min(h * 0.42, w * 0.2)),
+         "cols": 10, "cell": 0, "cgap": 0, "select_at": float(spec.get("select_at") or 0.9), "tone": tone}
+    body = ""
+
+    def ic(name, size, color=None):
+        return icon_svg(str(name), size, color)
+
+    if kind == "icons":
+        parts = []
+        items = spec.get("items") or []
+        for i, it in enumerate(items[:4]):
+            it = it if isinstance(it, dict) else {"icon": it}
+            name = str(it["icon"])
+            delay = 0.12 + 0.28 * i
+            if it.get("tile") or (name.startswith("ui:") or ":" not in name and (ICONS / "ui" / f"{name}.svg").exists()):
+                bg = str(it.get("tile") if isinstance(it.get("tile"), str) else spec.get("tile") or "linear-gradient(160deg,#7b5cff,#5a35d6)")
+                inner = ic(name, round(v["tile"] * 0.55), "#fff")
+                el = f'<div class="tile pop" style="background:{bg};animation-delay:{delay:.2f}s">{inner}</div>'
+            else:
+                el = f'<div class="pop" style="animation-delay:{delay:.2f}s">{ic(name, round(v["tile"] * 0.85), it.get("color"))}</div>'
+            if it.get("label"):
+                el = f'<div style="display:flex;flex-direction:column;align-items:center;gap:8px">{el}<div class="lbl fade" style="animation-delay:{delay + .1:.2f}s">{esc(it["label"])}</div></div>'
+            if i:
+                j = "&#8594;" if spec.get("join") == "arrow" else "+"
+                parts.append(f'<div class="join fade" style="animation-delay:{delay - .1:.2f}s">{j}</div>')
+            parts.append(el)
+        body = f'<div class="row">{"".join(parts)}</div>'
+        if spec.get("ring") is not None and items:
+            n = len(items[:4])
+            k = int(spec["ring"]) % n
+            rr = round(v["tile"] * 0.95)
+            span = n * v["tile"] + (n - 1) * (v["gap"] * 2 + round(v["tile"] * 0.32))
+            cx = w / 2 - span / 2 + k * (v["tile"] + v["gap"] * 2 + round(v["tile"] * 0.32)) + v["tile"] / 2
+            body += (f'<svg class="ring" width="{w}" height="{h}" style="left:0;top:0"><circle cx="{cx:.0f}" cy="{h / 2:.0f}" r="{rr}" '
+                     f'pathLength="1000"/></svg>')
+    elif kind == "counter":
+        hd = spec.get("header") or {}
+        hdr = ""
+        if hd:
+            hdr = (f'<div class="hdr fade">{ic(hd["icon"], round(v["small"] * 1.3), "#fff") if hd.get("icon") else ""}'
+                   f'<span>{esc(hd.get("left", ""))}</span>' + (f'<span style="opacity:.5">/</span><b>{esc(hd["right"])}</b>' if hd.get("right") else "") + "</div>")
+        fmt_ = str(spec.get("format") or ("compact" if float(spec.get("value") or 0) >= 10000 else "comma"))
+        num = (f'<span data-from="{float(spec.get("from") or 0)}" data-to="{float(spec["value"])}" data-fmt="{fmt_}" data-delay="0.25" '
+               f'data-dur="{float(spec.get("count_s") or 1.2)}">0</span>')
+        icon = ic(spec.get("icon") or "ui:star", round(v["big"] * 0.8), "#f5c542") if spec.get("icon", "ui:star") else ""
+        sparks = ""
+        if spec.get("sparkle", True):
+            for i in range(9):
+                a = 2 * math.pi * i / 9
+                dx, dy = round(math.cos(a) * u * 0.22), round(math.sin(a) * h * 0.32)
+                sparks += (f'<span class="spark" style="left:{w * 0.3:.0f}px;top:{h * 0.42:.0f}px;--dx:{dx}px;--dy:{dy}px;animation-delay:{1.2 + i * .02:.2f}s">'
+                           f'{ic("ui:star", round(v["small"] * 1.1), "#f5c542")}</span>')
+        sub = f'<div class="sub serif fade" style="animation-delay:.5s">{esc(spec.get("sub", ""))}</div>' if spec.get("sub") else ""
+        body = f'{hdr}<div class="big pop"><span class="ic">{icon}</span>{esc(spec.get("prefix", ""))}{num}{esc(spec.get("suffix", ""))}</div>{sub}{sparks}'
+    elif kind == "calendar":
+        import datetime as _dt
+
+        days = max(1, min(40, int(spec.get("days") or 30)))
+        start = _dt.date.fromisoformat(str(spec.get("start") or (_dt.date.today() - _dt.timedelta(days=days - 1)).isoformat()))
+        hi = int(spec.get("highlight") or days)
+        cols = int(spec.get("cols") or 10)
+        v["cols"] = cols
+        v["cgap"] = max(3, round(w * 0.008))
+        v["cell"] = round((w * 0.86 - (cols - 1) * v["cgap"]) / cols)
+        rows_avail = (h * 0.74 - v["big"] * 0.5)
+        v["cell"] = min(v["cell"], round(rows_avail / math.ceil(days / cols) / 1.15))
+        tiles = []
+        for i in range(days):
+            d = start + _dt.timedelta(days=i)
+            cls = "on" if i >= days - hi and spec.get("ring_highlight") else ("" if i >= days - hi else "off")
+            tiles.append(f'<div class="day pop {cls}" style="animation-delay:{0.15 + i * 0.025:.3f}s"><i>{d.strftime("%b")}</i><b>{d.day}</b></div>')
+        title = f'<div class="title serif fade">{esc(spec.get("title", ""))}</div>' if spec.get("title") else ""
+        body = f'{title}<div class="grid">{"".join(tiles)}</div>'
+    elif kind == "platforms":
+        cols_html = []
+        for i, it in enumerate((spec.get("items") or [])[:4]):
+            d = 0.15 + 0.3 * i
+            val = it.get("value")
+            num = (f'<span data-to="{float(val)}" data-fmt="{it.get("format", "comma")}" data-delay="{d + .2:.2f}" data-dur="0.9">0</span>'
+                   if isinstance(val, (int, float)) else esc(val or ""))
+            cols_html.append(f'<div class="pcol pop" style="animation-delay:{d:.2f}s">{ic(it["icon"], round(u * 0.11), "#fff" if str(it["icon"]) in ("brand:x", "brand:github", "brand:threads") else None)}'
+                             f'<div class="pname">{esc(it.get("name", ""))}</div><div class="pval">{num}</div>'
+                             f'<div class="plabel serif">{esc(it.get("label", ""))}</div>' + (f'<div class="psub">{esc(it["sub"])}</div>' if it.get("sub") else "") + "</div>")
+        body = f'<div class="cols">{"".join(cols_html)}</div>'
+    elif kind == "typing":
+        text = str(spec.get("text", ""))
+        dur = float(spec.get("type_s") or max(0.6, len(text) * 0.06))
+        menu = ""
+        if spec.get("suggestions"):
+            rows = "".join(f'<div class="{"hi" if i == 0 else ""}">{esc(sg.get("title", sg) if isinstance(sg, dict) else sg)}'
+                           + (f'<small>{esc(sg.get("desc", ""))}</small>' if isinstance(sg, dict) and sg.get("desc") else "") + "</div>"
+                           for i, sg in enumerate(spec["suggestions"][:5]))
+            menu = f'<div class="menu" data-until="{0.3 + dur + 0.6:.2f}">{rows}</div>'
+        foot = f'<div class="foot"><span>{esc(spec.get("foot_left", ""))}</span><span>{esc(spec.get("foot_right", ""))}</span></div>' if (spec.get("foot_left") or spec.get("foot_right")) else ""
+        body = (f'<div style="width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:7%">'
+                f'<div class="box fade">{menu}<div class="typed" data-type="{esc(text)}" data-delay="0.3" data-dur="{dur:.2f}"></div>{foot}</div></div>')
+    elif kind == "choices":
+        sel = spec.get("select")
+        chs = []
+        for i, it in enumerate((spec.get("items") or [])[:4]):
+            cls = "sel" if sel is not None and i == int(sel) else ("dim" if sel is not None else "")
+            chs.append(f'<div class="ch pop {cls}" style="animation-delay:{0.15 + 0.15 * i:.2f}s, {v["select_at"]:.2f}s">'
+                       f'<div class="k serif">{esc(it.get("label", ""))}</div><div class="v">{esc(it.get("value", ""))}</div></div>')
+        body = f'<div class="chs">{"".join(chs)}</div>'
+    elif kind == "network":
+        c = spec.get("center") or {}
+        nodes = (spec.get("nodes") or [])[:6]
+        pos = [(0.2, 0.25), (0.8, 0.25), (0.2, 0.75), (0.8, 0.75), (0.5, 0.15), (0.5, 0.85)]
+        lines, nhtml = [], []
+        for i, nd in enumerate(nodes):
+            nx, ny = pos[i]
+            d = 0.35 + 0.3 * i
+            lines.append(f'<line x1="{w / 2:.0f}" y1="{h / 2:.0f}" x2="{nx * w:.0f}" y2="{ny * h:.0f}" pathLength="600" style="animation-delay:{d:.2f}s"/>')
+            nhtml.append(f'<div class="node pop" style="left:{nx * 100:.1f}%;top:{ny * 100:.1f}%;animation-delay:{d + .25:.2f}s">'
+                         f'{ic(nd["icon"], round(u * 0.09), "#fff" if str(nd["icon"]) in ("brand:x", "brand:github", "brand:threads") and tone == "dark" else None)}'
+                         f'<span>{esc(nd.get("label", ""))}</span></div>')
+        hub_icon = ic(c["icon"], round(v["med"] * 1.1), c.get("color")) if c.get("icon") else ""
+        body = (f'<div class="net"><svg class="lines" viewBox="0 0 {w} {h}">{"".join(lines)}</svg>{"".join(nhtml)}'
+                f'<div class="hub pop">{hub_icon}<span>{esc(c.get("text", ""))}</span></div></div>')
+    return fill("cards", {"theme": theme(width, height, duration, cfg), "body": body, **v})
 
 
 class Renderer:

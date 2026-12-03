@@ -2,9 +2,12 @@
 @font-face { font-family: "Brand"; src: url("{{font_url}}"); font-weight: 800; }
 @font-face { font-family: "Brand"; src: url("{{font_bold_url}}"); font-weight: 700; }
 @font-face { font-family: "Caption"; src: url("{{caption_font_url}}"); font-weight: 400 900; }
+@font-face { font-family: "Serif"; src: url("{{serif_italic_url}}"); font-style: italic; font-weight: 400; }
+@font-face { font-family: "Serif"; src: url("{{serif_url}}"); font-style: normal; font-weight: 400; }
 :root {
   --font: "Brand", "Montserrat", "Helvetica Neue", Arial, sans-serif;
   --caption-font: "Caption", "Brand", "Montserrat", sans-serif;   /* config captions.font_name, else the brand font */
+  --serif: "Serif", Georgia, "Times New Roman", serif;             /* Instrument Serif (OFL): the italic second voice in captions and card labels */
   --primary: {{primary}};
   --accent: {{accent}};
   --ink: #0f1115;
