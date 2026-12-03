@@ -82,7 +82,7 @@ hook_variant: dark            # dark | light (white box, black text) | clean (no
 hook_text_seconds: 3
 progress_bar: true            # thin brand-gradient bar across the top for the whole ad (retention device)
 punches: [9.4, 15.2]          # quick 1.07x zoom punches on these key words
-split: {style: panel}         # optional: speaker in a rounded, inset panel with a brand glow instead of a full-width band (margin, radius, glow colour)
+split: {style: panel}         # optional: speaker in a rounded, inset panel with a brand glow instead of a full-width band (margin, radius, glow colour); {style: stack} = light stacked layout: white dotted stage card on top, speaker card below, duo captions in the seam
 clips:                        # A-roll in timeline order; in/out are seconds in the source. `layout: split` puts the
                               # speaker in a bottom band over the brand backdrop and gives graphics the stage above (position: stage)
   - {src: raw/take3.mov, in: 12.40, out: 15.90, zoom: 1.0, focus: auto, slot: hook}   # slot: a name variants can swap
@@ -750,8 +750,14 @@ def plate_specs(edl: dict, cfg: dict) -> list[dict]:
         sp.setdefault("duration", 2.5)
         if sp.get("type") == "grid" and sp.get("src") and not sp.get("images"):
             sp["images"] = grid_frames(sp, edl)
+        if edl.get("_stage") and sp.get("type") in getattr(__import__("plates"), "CARD_TYPES", ()):
+            sp.setdefault("_stage", edl["_stage"])
         if sp.get("position") == "stage":
-            sp["position"] = str(1 - SPLIT_BAND / 2 - 0.5 + 0.03)   # centre of the stage above the speaker band (about 31%)
+            if edl.get("_stage") and edl.get("_size"):
+                st, (ww, hh) = edl["_stage"], edl["_size"]
+                sp["position"] = f"{(st['y'] + st['h'] / 2) / hh:.3f}"   # centre of the stack layout's stage card
+            else:
+                sp["position"] = str(1 - SPLIT_BAND / 2 - 0.5 + 0.03)   # centre of the stage above the speaker band (about 31%)
         specs.append(sp)
     if edl.get("progress_bar"):
         specs.append({"type": "progress", "at": 0.0, "duration": float(edl.get("_total") or 0) or 1.0})
@@ -781,7 +787,7 @@ def rounded_mask_and_shadow(w: int, h: int, radius: int, tmp: Path, tag: str) ->
     return mask_p, sh_p, pad
 
 
-def panel_mask_and_glow(w: int, h: int, radius: int, tmp: Path, color: str) -> tuple[Path, Path, int]:
+def panel_mask_and_glow(w: int, h: int, radius: int, tmp: Path, color: str, alpha: int = 150) -> tuple[Path, Path, int]:
     """Rounded mask for the speaker panel of a split layout plus a soft coloured glow behind it (reference 5's neon edge)."""
     from PIL import Image, ImageDraw, ImageFilter
 
@@ -793,7 +799,7 @@ def panel_mask_and_glow(w: int, h: int, radius: int, tmp: Path, color: str) -> t
     c = color.lstrip("#")
     rgb = tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
     glow = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).rounded_rectangle((pad - 6, pad - 6, pad + w + 5, pad + h + 5), radius=radius + 6, fill=(*rgb, 150))
+    ImageDraw.Draw(glow).rounded_rectangle((pad - 6, pad - 6, pad + w + 5, pad + h + 5), radius=radius + 6, fill=(*rgb, alpha))
     glow = glow.filter(ImageFilter.GaussianBlur(pad / 2.2))
     glow_p = tmp / "panel_glow.png"
     glow.save(glow_p)
@@ -944,6 +950,7 @@ def composite(aroll: Path, edl: dict, out: Path, out_w: int, out_h: int, fps: in
     if html_engine:
         # Browser-rendered motion plates: hook, callouts, lower third, cards, stats, pip images. Flat drawtext is the fallback.
         edl["_total"] = total
+        edl["_size"] = (out_w, out_h)
         specs = plate_specs(edl, cfg)
         if specs:
             import plates as pl  # noqa: WPS433
@@ -1185,7 +1192,7 @@ def build_captions(words_json: Path, out_w: int, out_h: int, ass_out: Path, cfg:
 
 
 ASS_STYLES = {"chunk", "highlight", "karaoke", "reveal", "hormozi"}
-HTML_STYLES = {"pill", "highlight", "clean", "box", "word"}
+HTML_STYLES = {"pill", "highlight", "clean", "box", "word", "duo", "chip"}
 
 
 def build_caption_plate(words_json: Path, out_w: int, out_h: int, total: float, fps: int, out: Path, cfg: dict, edl: dict) -> list[dict]:
@@ -1197,16 +1204,17 @@ def build_caption_plate(words_json: Path, out_w: int, out_h: int, total: float, 
     words = cap.apply_fixes(json.loads(words_json.read_text()), c.get("fixes") or {})
     if c.get("drop_fillers", True):
         words = cap.drop_fillers(words)
-    style = str(edl.get("caption_style") or c.get("style") or "pill")
+    style = str(edl.get("caption_style") or ("duo" if edl.get("_stage") else None) or c.get("style") or "pill")
     if style not in HTML_STYLES:
         style = {"chunk": "clean", "karaoke": "pill", "reveal": "pill", "hormozi": "pill"}.get(style, "pill")
     keywords = [k for k in (c.get("keywords") or [])] + [k for k in (edl.get("caption_keywords") or [])]
     spec = {"type": "captions", "words": words, "style": style, "keywords": keywords,
             "keywords_neg": list(c.get("keywords_neg") or []) + list(edl.get("caption_keywords_neg") or []),
             "keywords_pos": list(c.get("keywords_pos") or []) + list(edl.get("caption_keywords_pos") or []),
-            "max_words": 1 if style == "word" else max(2, min(5, int(c.get("words_per_chunk_max") or 4))), "uppercase": bool(c.get("uppercase")),
-            "position": str(edl.get("caption_position") or c.get("position") or "lower"), "duration": total,
-            "hook_until": float(edl.get("hook_text_seconds") or DEFAULTS["hook_text_seconds"]) if edl.get("hook_text") else 0.0}
+            "max_words": 1 if style in ("word", "chip") else (3 if style == "duo" else max(2, min(5, int(c.get("words_per_chunk_max") or 4)))), "uppercase": bool(c.get("uppercase")),
+            "position": str(edl.get("caption_position") or ("seam" if edl.get("_stage") else None) or c.get("position") or "lower"), "duration": total,
+            "hook_until": float(edl.get("hook_text_seconds") or DEFAULTS["hook_text_seconds"]) if edl.get("hook_text") else 0.0,
+            "style_ranges": edl.get("caption_sections")}
     r = pl.Renderer(out_w, out_h)
     try:
         r.render_mov(pl.build_html(spec, out_w, out_h, cfg), total, fps, out)
@@ -1340,14 +1348,30 @@ def render(edl_path: Path, ratio: str | None, captions_arg: str | None, proxy: b
         if any(c.get("layout") == "split" for c in edl["clips"]) and plates_available(cfg):
             import plates as pl  # noqa: WPS433
 
+            sp = edl.get("split") or {}
+            style_ = str(sp.get("style") or (cfg.get("edit") or {}).get("split_style") or "band")
+            bd = {"type": "backdrop", "duration": 1, **(edl.get("backdrop") or {})}
+            if style_ == "stack":
+                # Light stacked layout (reference 7): a white dotted stage card on top, the speaker in a rounded card below,
+                # captions in the seam. Proportions are set for Reels ads: the stage card and captions sit inside the safe
+                # zone, and the speaker card starts at 54% so the face lands above the bottom 35% the app UI covers.
+                margin = even(out_w * float(sp.get("margin") or 0.045))
+                top = float(sp.get("stage_top") or 0.145)
+                stage_bottom = float(sp.get("stage_bottom") or 0.43)
+                p_top, p_bottom = float(sp.get("panel_top") or 0.54), float(sp.get("panel_bottom") or 0.94)
+                edl["_stage"] = {"x": margin, "y": round(out_h * top), "w": out_w - 2 * margin, "h": round(out_h * (stage_bottom - top))}
+                bd = {**bd, "style": bd.get("style", "light"), "card": edl["_stage"]}
             backdrop = tmp / "backdrop.png"
             r = pl.Renderer(out_w, out_h)
             try:
-                r.render_still(pl.build_html({"type": "backdrop", "duration": 1, **(edl.get("backdrop") or {})}, out_w, out_h, cfg), 0.1, backdrop)
+                r.render_still(pl.build_html(bd, out_w, out_h, cfg), 0.1, backdrop)
             finally:
                 r.close()
-            sp = edl.get("split") or {}
-            style_ = str(sp.get("style") or (cfg.get("edit") or {}).get("split_style") or "band")
+            if style_ == "stack":
+                py, ph = even(out_h * p_top), even(out_h * (p_bottom - p_top))
+                pw = even(out_w - 2 * margin)
+                mask_p, glow_p, pad = panel_mask_and_glow(pw, ph, round(out_w * float(sp.get("radius") or 0.05)), tmp, "#000000", alpha=70)
+                panel = {"w": pw, "h": ph, "x": margin, "y": py, "mask": mask_p, "glow": glow_p, "pad": pad}
             if style_ == "panel":
                 margin = even(out_w * float(sp.get("margin") or 0.04))
                 band_h = even(out_h * SPLIT_BAND)
@@ -1450,7 +1474,7 @@ def render(edl_path: Path, ratio: str | None, captions_arg: str | None, proxy: b
             (cuts / f"{edl['name']}.captions.json").write_text(json.dumps(pages, indent=1))
             finalize_with_plate(comp, final, lf, cap_mov, ENC_FINAL, fps)
             timeline["captions"] = {"words_json": str(words), "plate": str(cap_mov), "pages": str(cuts / f"{edl['name']}.captions.json"),
-                                    "engine": "html", "style": str(edl.get("caption_style") or ccfg.get("style") or "pill")}
+                                    "engine": "html", "style": str(edl.get("caption_style") or ("duo" if edl.get("_stage") else None) or ccfg.get("style") or "pill")}
         else:
             ass = cuts / f"{edl['name']}.ass"
             build_captions(words, out_w, out_h, ass, cfg, edl)

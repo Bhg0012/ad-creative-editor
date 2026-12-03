@@ -1202,3 +1202,68 @@ def test_static_templates_post_plate_sfx_and_plate_cache(footage, tmp_path):
         mid = len(list(cache.glob("*.mov")))
         render.render(edl, None, None, proxy=False, keep_tmp=False, out_dir=None)
         assert len(list(cache.glob("*.mov"))) == mid >= before
+
+
+def test_reference7_cards_icons_and_captions(footage):
+    cfg = common.load_config()
+    assert "<svg" in plates.icon_svg("ui:calendar", 40) and 'fill="#' in plates.icon_svg("brand:google", 40)
+    with pytest.raises(SystemExit):
+        plates.icon_svg("ui:not-an-icon", 40)
+    specs = [
+        {"type": "icons", "items": [{"icon": "ui:calendar-days"}, {"icon": "brand:google"}], "ring": 1},
+        {"type": "counter", "header": {"icon": "brand:google", "left": "Google", "right": "reviews"}, "value": 140, "from": 9, "sub": "reviews (example)"},
+        {"type": "calendar", "title": "the last 30 days", "start": "2026-11-03", "days": 30},
+        {"type": "platforms", "items": [{"icon": "brand:google", "name": "Google", "value": 140, "label": "reviews"}]},
+        {"type": "typing", "text": "/reviews roofers", "suggestions": ["reviews", "compact"], "foot_left": "Auto"},
+        {"type": "choices", "items": [{"label": "trade", "value": "Roofing"}, {"label": "city", "value": "Huntsville"}], "select": 1},
+        {"type": "network", "center": {"icon": "ui:star", "text": "5-star review"}, "nodes": [{"icon": "brand:google", "label": "Google"}, {"icon": "brand:yelp", "label": "Yelp"}]},
+    ]
+    r = plates.Renderer(540, 960)
+    try:
+        for sp in specs:
+            h = plates.build_html({**sp, "duration": 2}, 540, 960, cfg)
+            assert "{{" not in h, sp["type"]
+            assert plates.region_of(sp) == "top"
+            out = footage / "work" / f"card_{sp['type']}.png"
+            r.render_still(h, 1.5, out)
+            from PIL import Image
+            im = Image.open(out).convert("RGBA")
+            st = plates.stage_rect(sp, 540, 960)
+            assert im.getpixel((st["x"] + st["w"] // 2, st["y"] + 8))[3] == 255          # the card fills the stage rect
+            assert im.getpixel((st["x"] + st["w"] // 2, st["y"] + st["h"] + 70))[3] == 0  # and nothing below it but the soft shadow
+    finally:
+        r.close()
+    h = plates.build_html({"type": "counter", "value": 77400, "from": 1300, "duration": 2}, 540, 960, cfg)
+    assert 'data-fmt="compact"' in h
+    W = [{"word": w, "start": i * 0.4, "end": i * 0.4 + 0.35} for i, w in enumerate("Huntsville roofers your competitor has 140 reviews just type".split())]
+    h = plates.build_html({"type": "captions", "words": W, "style": "duo", "position": "seam", "max_words": 3, "duration": 4}, 540, 960, cfg)
+    assert 'class="l2"' in h and "style-duo" in h and "seam" in h
+    h = plates.build_html({"type": "captions", "words": W, "style": "duo", "style_ranges": [{"from": 2.8, "to": 9, "style": "chip"}], "duration": 4}, 540, 960, cfg)
+    assert "style-chip" in h and "style-duo" in h
+
+
+def test_stack_layout_render(footage):
+    edl = footage / "work" / "edl" / "SK_offer_noprice_angle_hook_5s_9x16_v1.yaml"
+    edl.write_text("""
+name: SK_offer_noprice_angle_hook_5s_9x16_v1
+split: {style: stack}
+clips:
+  - {src: raw/landscape.mp4, in: 0.0, out: 3.0, layout: split, tighten: 0}
+plates:
+  - {type: counter, value: 140, from: 9, sub: "reviews (example)", at: 1.0, duration: 1.5}
+""")
+    final = render.render(edl, None, "source", proxy=False, keep_tmp=False, out_dir=None)
+    sidecar = json.loads((final.parent / (final.stem + ".render.json")).read_text())
+    assert sidecar["captions"]["style"] == "duo"
+    # 0.5 s: the white stage card (top), light page background at the side, footage in the speaker card (bottom)
+    r, g, b = mean_rgb(final, 0.5, "crop=iw*0.5:ih*0.05:iw*0.25:ih*0.2")
+    assert min(r, g, b) > 230, (r, g, b)
+    r, g, b = mean_rgb(final, 0.5, "crop=iw*0.02:ih*0.05:0:ih*0.3")
+    assert r > 225 and abs(r - b) < 10, (r, g, b)                    # light page, neutral
+    r2, g2, b2 = mean_rgb(final, 0.5, "crop=iw*0.6:ih*0.1:iw*0.2:ih*0.7")
+    assert max(r2, g2, b2) < 200, (r2, g2, b2)                         # footage in the speaker card, not the light page
+    # 2.0 s: the dark counter card sits exactly on the stage card
+    r, g, b = mean_rgb(final, 2.0, "crop=iw*0.5:ih*0.03:iw*0.25:ih*0.16")
+    assert max(r, g, b) < 60, (r, g, b)
+    s = statuses(qa.qa_one(final, footage / "qa", -14, -1.0))
+    assert not [k for k, v in s.items() if v == "FAIL"], s

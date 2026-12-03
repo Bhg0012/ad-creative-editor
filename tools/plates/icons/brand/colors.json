@@ -1,0 +1,162 @@
+{
+ "airbnb": {
+  "title": "Airbnb",
+  "hex": "#FF5A5F"
+ },
+ "android": {
+  "title": "Android",
+  "hex": "#3DDC84"
+ },
+ "anthropic": {
+  "title": "Anthropic",
+  "hex": "#191919"
+ },
+ "apple": {
+  "title": "Apple",
+  "hex": "#000000"
+ },
+ "claude": {
+  "title": "Claude",
+  "hex": "#D97757"
+ },
+ "facebook": {
+  "title": "Facebook",
+  "hex": "#0866FF"
+ },
+ "github": {
+  "title": "GitHub",
+  "hex": "#181717"
+ },
+ "gmail": {
+  "title": "Gmail",
+  "hex": "#EA4335"
+ },
+ "google": {
+  "title": "Google",
+  "hex": "#4285F4"
+ },
+ "googlecalendar": {
+  "title": "Google Calendar",
+  "hex": "#4285F4"
+ },
+ "googlechrome": {
+  "title": "Google Chrome",
+  "hex": "#4285F4"
+ },
+ "googlemaps": {
+  "title": "Google Maps",
+  "hex": "#4285F4"
+ },
+ "homeadvisor": {
+  "title": "HomeAdvisor",
+  "hex": "#F68315"
+ },
+ "houzz": {
+  "title": "Houzz",
+  "hex": "#4DBC15"
+ },
+ "instagram": {
+  "title": "Instagram",
+  "hex": "#FF0069"
+ },
+ "intuit": {
+  "title": "Intuit",
+  "hex": "#236CFF"
+ },
+ "messenger": {
+  "title": "Messenger",
+  "hex": "#0866FF"
+ },
+ "meta": {
+  "title": "Meta",
+  "hex": "#0467DF"
+ },
+ "nextdoor": {
+  "title": "Nextdoor",
+  "hex": "#8ED500"
+ },
+ "notion": {
+  "title": "Notion",
+  "hex": "#000000"
+ },
+ "quickbooks": {
+  "title": "QuickBooks",
+  "hex": "#2CA01C"
+ },
+ "reddit": {
+  "title": "Reddit",
+  "hex": "#FF4500"
+ },
+ "shopify": {
+  "title": "Shopify",
+  "hex": "#7AB55C"
+ },
+ "square": {
+  "title": "Square",
+  "hex": "#3E4348"
+ },
+ "squarespace": {
+  "title": "Squarespace",
+  "hex": "#000000"
+ },
+ "stripe": {
+  "title": "Stripe",
+  "hex": "#635BFF"
+ },
+ "threads": {
+  "title": "Threads",
+  "hex": "#000000"
+ },
+ "thumbtack": {
+  "title": "Thumbtack",
+  "hex": "#009FD9"
+ },
+ "tiktok": {
+  "title": "TikTok",
+  "hex": "#000000"
+ },
+ "tripadvisor": {
+  "title": "Tripadvisor",
+  "hex": "#34E0A1"
+ },
+ "trustpilot": {
+  "title": "Trustpilot",
+  "hex": "#00B67A"
+ },
+ "whatsapp": {
+  "title": "WhatsApp",
+  "hex": "#25D366"
+ },
+ "wix": {
+  "title": "Wix",
+  "hex": "#0C6EFC"
+ },
+ "wordpress": {
+  "title": "WordPress",
+  "hex": "#21759B"
+ },
+ "x": {
+  "title": "X",
+  "hex": "#000000"
+ },
+ "ycombinator": {
+  "title": "Y Combinator",
+  "hex": "#F0652F"
+ },
+ "yelp": {
+  "title": "Yelp",
+  "hex": "#FF1A1A"
+ },
+ "youtube": {
+  "title": "YouTube",
+  "hex": "#FF0000"
+ },
+ "zillow": {
+  "title": "Zillow",
+  "hex": "#006AFF"
+ },
+ "zoom": {
+  "title": "Zoom",
+  "hex": "#0B5CFF"
+ }
+}

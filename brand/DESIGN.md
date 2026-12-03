@@ -264,3 +264,41 @@ Rejected, and why:
 - Paid tools (Eddie, Tella, Epidemic Sound, ElevenLabs, a Gemini review layer by default) and downloading other people's videos as B-roll.
 - Single-creator numbers as rules: Jason Cooperson's -23 dB music slider (V19), Matt Wolfe's 1.8-3.6 s B-roll cadence and magenta captions (V20), quoted hook rates of 45% and 77% (V2, V7).
 - Automated J and L cuts: they move audio across a seam and can break lip sync; manual only, where B-roll covers the picture.
+
+## Reference 7 (2026-12-03): "edited with Claude Code" walkthrough, four phone recordings, 9:16 short inside
+
+Four phone recordings of one walkthrough (about 2 minutes). Transcribed; the finished 9:16 short shown in his review page
+was cropped and studied frame by frame. Higgsfield (AI second camera angle) is set aside at Bruce's request.
+
+What he says the editor does, and where it lives here:
+- Drop in the raw take, cut mistakes, restarts and long pauses, listening to every word: `tools/transcribe.py`,
+  `tools/selects.py`, pause tightening, `tools/fillers.py`. Already here.
+- "Pick the takes to keep, then check every single cut so nothing sounds chopped up": selects plus the cut checks
+  (edges snapped to the waveform, crossfades at every seam, QA "cut lands in speech", "no repeated words across cuts").
+  Already here. His 67 s raw to 46 s is the same job.
+- "A little review page so I could watch the exact cut": `tools/review.py` (notes kept, click-to-seek). Already here.
+- "Pull in all the different real pages and logos I'm talking about": real pages with `tools/capture.py` (screenshot or
+  scroll video); logos and icons are new here (below).
+- Second camera angle from Higgsfield: not adopted (Bruce). One-camera alternative already here: alternating punch-in
+  framings (`edit.auto_alternate_zoom`) and a full-frame cutaway between card sections.
+
+What the finished short looks like, and what was built:
+- **Light stacked layout**: light grey page, a white rounded card with a faint dotted grid on top for every graphic,
+  the speaker in a rounded card below with a soft shadow, captions in the gap between. Built as `split: {style: stack}`.
+  His proportions fill the whole frame (organic YouTube); ours are set for Reels ads: stage card 14.5% to 43%, captions
+  from 44%, speaker card 54% to 94% so the face sits above the bottom 35% the app UI covers.
+- **Two-voice captions**: the words in a heavy black sans that appear as spoken, the last word on its own line in a grey
+  serif italic ("There's a free / Claude", "with over / 77,000 stars"). Built as caption style `duo` (Instrument Serif,
+  OFL, in brand/fonts). Over the typing sections he switches to one word in a grey box ("just", "topic"): style
+  `chip`, switched by section with `caption_sections`.
+- **Stage cards** (each fills the stage card exactly, light or dark): app-icon tiles joined by "+", with a ring drawn
+  around one (`icons`); a dark card with a header line, a star and a count-up number with sparkles, serif sub line
+  (`counter`); "the last 30 days" over a grid of day tiles (`calendar`); columns of logo, count-up number, serif label
+  and small sub (`platforms`); a generic input box typing a command with a suggestion menu (`typing`); option cards with
+  serif labels, one selected (`choices`); a centre pill with logos around it joined by lines drawn one at a time (`network`).
+- **Icons and logos**: 112 Lucide UI icons (ISC) and 40 Simple Icons brand logos (CC0, official colours) in
+  tools/plates/icons, used by any card as `ui:calendar`, `brand:google`. Brand logos only name the platform being talked
+  about, never imply endorsement (compliance rule 8).
+
+Not adopted: Higgsfield and any AI-generated second angle or person; his exact full-frame proportions (they put text and
+the face under the Reels UI); copying a real app's interface for the typing card (ours is generic).

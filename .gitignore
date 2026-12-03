@@ -46,3 +46,4 @@ brand/references/*
 # Training transcripts are third-party text: keep local, commit only distilled rules
 docs/training/*
 !docs/training/README.md
+!brand/fonts/instrument-serif-*.woff2
